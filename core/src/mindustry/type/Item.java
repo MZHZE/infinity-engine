@@ -47,6 +47,19 @@ public class Item extends UnlockableContent implements Senseable{
     /** If true, this material is used by buildings. If false, this material will be incinerated in certain cores. */
     public boolean buildable = true;
     public boolean hidden = false;
+    //INF: свой рисунок поверх предмета (свечение) там, где игра рисует сам предмет: конвейеры, каналы, юниты.
+    //Ставит мод; null — как в ванили.
+    public @Nullable ItemGlow glow;
+
+    /** INF: рисует добавку к предмету в точке (x, y); size — сторона значка предмета в мировых единицах. */
+    public interface ItemGlow{
+        void draw(Item item, float x, float y, float size);
+    }
+
+    /** INF: зовётся сразу после отрисовки значка предмета. */
+    public static void drawGlow(@Nullable Item item, float x, float y, float size){
+        if(item != null && item.glow != null) item.glow.draw(item, x, y, size);
+    }
 
     public Item(String name, Color color){
         super(name);

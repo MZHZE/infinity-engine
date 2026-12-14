@@ -170,6 +170,7 @@ public class Duct extends Block implements Autotiler{
                 Mathf.clamp((progress + 1f) / (2f - 1f/speed)));
 
                 Draw.rect(current.fullIcon, x + Tmp.v1.x, y + Tmp.v1.y, itemSize, itemSize);
+                Item.drawGlow(current, x + Tmp.v1.x, y + Tmp.v1.y, itemSize); //INF
             }
 
             Draw.scl(xscl, yscl);

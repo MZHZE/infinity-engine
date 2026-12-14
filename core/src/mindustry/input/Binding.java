@@ -85,6 +85,8 @@ public class Binding{
 
     zoom = KeyBind.add("zoom", new Axis(KeyCode.scroll), "view"),
     detachCamera = KeyBind.add("detach_camera", KeyCode.unset),
+    //INF: переход между поверхностью и подземным ярусом
+    layerSwitch = KeyBind.add("layer_switch", KeyCode.u),
     teleportCursor = KeyBind.add("teleport_cursor", KeyCode.unset),
     menu = KeyBind.add("menu", Vars.android ? KeyCode.back : KeyCode.escape),
     fullscreen = KeyBind.add("fullscreen", KeyCode.f11),

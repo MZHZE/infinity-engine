@@ -215,7 +215,8 @@ public class Saves{
         }
 
         if(state.isGame() && !state.gameOver && current != null && current.isAutosave()){
-            time += Time.delta;
+            //INF: счёт по настоящему времени кадра, а не по Time.delta — ускорение времени не учащает автосохранения
+            time += Math.min(Core.graphics.getDeltaTime() * 60f, 6f);
             if(time > Core.settings.getInt("saveinterval") * 60 && !Vars.disableSave){
                 saving = true;
 

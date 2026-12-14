@@ -49,11 +49,15 @@ public class Schematics implements Loadable{
 
     private static final byte[] header = {'m', 's', 'c', 'h'};
     private static final byte version = 1;
-    private static final boolean limitSchematicSize = true;
+    //INF: предел 128x128 при чтении снят — схемы любого размера
+    private static final boolean limitSchematicSize = false;
 
     private static final int padding = 2;
     private static final int maxPreviewsMobile = 32;
     private static final int resolution = 32;
+    //INF: наибольшая сторона картинки-превью в пикселях; схемы до 130 клеток рисуются как в ванили (32 пикселя на клетку),
+    //крупнее — мельче, чтобы превью огромной схемы не заняло всю видеопамять
+    private static final int maxPreviewPixels = (128 + padding + 2) * resolution;
 
     private OptimizedByteArrayOutputStream out = new OptimizedByteArrayOutputStream(1024);
     private Seq<Schematic> all = new Seq<>();
@@ -101,7 +105,8 @@ public class Schematics implements Loadable{
         all.sort();
 
         if(shadowBuffer == null && !headless){
-            Core.app.post(() -> shadowBuffer = new FrameBuffer(maxSchematicSize + padding + 8, maxSchematicSize + padding + 8));
+            //INF: тень заводится под ванильные 64 клетки и растёт по нужде (см. getBuffer) — maxSchematicSize теперь огромный
+            Core.app.post(() -> shadowBuffer = new FrameBuffer(64 + padding + 8, 64 + padding + 8));
         }
     }
 
@@ -193,6 +198,11 @@ public class Schematics implements Loadable{
         }
     }
 
+    /** INF: пикселей на клетку в превью схемы такого размера: 32, пока картинка влезает в {@link #maxPreviewPixels}, дальше меньше. */
+    public static float previewResolution(int width, int height){
+        return Math.min(resolution, maxPreviewPixels / (float)(Math.max(width, height) + padding));
+    }
+
     public boolean hasPreview(Schematic schematic){
         return previews.containsKey(schematic);
     }
@@ -215,7 +225,12 @@ public class Schematics implements Loadable{
             Draw.reset();
             Tmp.m1.set(Draw.proj());
             Tmp.m2.set(Draw.trans());
-            FrameBuffer buffer = new FrameBuffer((schematic.width + padding) * resolution, (schematic.height + padding) * resolution);
+            //INF: число пикселей на клетку подбирается под размер схемы; тень растёт до размеров схемы
+            float resolution = previewResolution(schematic.width, schematic.height);
+            FrameBuffer buffer = new FrameBuffer(Math.max(1, Mathf.ceil((schematic.width + padding) * resolution)), Math.max(1, Mathf.ceil((schematic.height + padding) * resolution)));
+            if(shadowBuffer.getWidth() < schematic.width + padding || shadowBuffer.getHeight() < schematic.height + padding){
+                shadowBuffer.resize(Math.max(shadowBuffer.getWidth(), schematic.width + padding + 8), Math.max(shadowBuffer.getHeight(), schematic.height + padding + 8));
+            }
 
             shadowBuffer.begin(Color.clear);
 

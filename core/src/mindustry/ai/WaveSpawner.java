@@ -179,9 +179,11 @@ public class WaveSpawner{
             if(filterPos != -1 && filterPos != tile.pos()) continue;
 
             if(!state.rules.airUseSpawns){
-                float angle = Angles.angle(world.width() / 2f, world.height() / 2f, tile.x, tile.y);
-                float trns = Math.max(world.width(), world.height()) * Mathf.sqrt2 * tilesize;
-                float spawnX = Mathf.clamp(world.width() * tilesize / 2f + Angles.trnsx(angle, trns), -margin, world.width() * tilesize + margin);
+                //INF: считаем от поверхности, иначе летуны появлялись бы над подземкой
+                int ww = Layers.surfaceWidth();
+                float angle = Angles.angle(ww / 2f, world.height() / 2f, tile.x, tile.y);
+                float trns = Math.max(ww, world.height()) * Mathf.sqrt2 * tilesize;
+                float spawnX = Mathf.clamp(ww * tilesize / 2f + Angles.trnsx(angle, trns), -margin, ww * tilesize + margin);
                 float spawnY = Mathf.clamp(world.height() * tilesize / 2f + Angles.trnsy(angle, trns), -margin, world.height() * tilesize + margin);
                 cons.get(spawnX, spawnY);
             }else{

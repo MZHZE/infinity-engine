@@ -2,6 +2,7 @@ package mindustry.world.blocks.power;
 
 import arc.math.*;
 import arc.struct.*;
+import mindustry.world.*;
 import mindustry.world.meta.*;
 
 import static mindustry.Vars.*;
@@ -25,7 +26,8 @@ public class SolarGenerator extends PowerGenerator{
     public class SolarGeneratorBuild extends GeneratorBuild{
         @Override
         public void updateTile(){
-            productionEfficiency = enabled ?
+            //INF: под землёй солнца нет
+            productionEfficiency = enabled && Layers.layerOf(tile.x) == 0 ?
                 state.rules.solarMultiplier * Mathf.maxZero(Attribute.light.env() +
                     (state.rules.lighting ?
                         1f - state.rules.ambientLight.a :

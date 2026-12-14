@@ -42,6 +42,8 @@ public class Teams{
 
         for(Team enemy : team.data().coreEnemies){
             for(CoreBuild core : enemy.cores()){
+                //INF: ядро на другом ярусе недостижимо
+                if(!Layers.sameLayer(x, core.x)) continue;
                 float dst = Mathf.dst2(x, y, core.getX(), core.getY());
                 if(closestDst > dst){
                     closest = core;

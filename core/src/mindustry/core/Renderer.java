@@ -19,6 +19,7 @@ import mindustry.graphics.*;
 import mindustry.graphics.g3d.*;
 import mindustry.maps.*;
 import mindustry.type.*;
+import mindustry.world.*;
 import mindustry.world.blocks.*;
 
 import static arc.Core.*;
@@ -305,6 +306,8 @@ public class Renderer implements ApplicationListener{
         Events.fire(Trigger.preDraw);
         MapPreviewLoader.checkPreviews();
 
+        //INF: центр камеры остаётся на своём ярусе; чужой ярус закрыт маской (см. ниже), края кадра свободны
+        Layers.clampCamera(camera);
         camera.update();
 
         if(Float.isNaN(camera.position.x) || Float.isNaN(camera.position.y)){
@@ -380,8 +383,20 @@ public class Renderer implements ApplicationListener{
             Draw.reset();
         });
 
-        if(state.rules.lighting && drawLight){
+        //INF: под землёй всегда темно, даже если на карте свет выключен
+        if((state.rules.lighting || Layers.darkView()) && drawLight){
             Draw.draw(Layer.light, lights::draw);
+        }
+
+        //INF: чужой ярус не показываем — полоса и всё за ней закрыты цветом «за краем карты»
+        if(Layers.enabled()){
+            Draw.draw(Layer.darkness + 0.5f, () -> Layers.drawGapCover(clearColor));
+            Draw.draw(Layer.weather - 1f, () -> Layers.drawMask(clearColor));
+        }
+
+        //INF: призраки построек поверхности поверх тьмы, когда смотришь снизу
+        if(Layers.darkView()){
+            Draw.draw(Layer.light + 3, Layers::drawGhosts);
         }
 
         if(enableDarkness){

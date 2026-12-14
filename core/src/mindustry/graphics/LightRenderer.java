@@ -9,6 +9,7 @@ import arc.math.geom.*;
 import arc.struct.*;
 import arc.util.*;
 import mindustry.*;
+import mindustry.world.*;
 
 import static mindustry.Vars.*;
 
@@ -184,7 +185,8 @@ public class LightRenderer{
     }
 
     public boolean enabled(){
-        return state.rules.lighting && state.rules.ambientLight.a > 0.0001f && renderer.drawLight;
+        //INF: под землёй свет считается всегда
+        return (state.rules.lighting && state.rules.ambientLight.a > 0.0001f || Layers.darkView()) && renderer.drawLight;
     }
 
     public void draw(){
@@ -219,7 +221,8 @@ public class LightRenderer{
         Gl.blendEquationSeparate(Gl.funcAdd, Gl.funcAdd);
 
         Draw.color();
-        Shaders.light.ambient.set(state.rules.ambientLight);
+        //INF: под землёй своя почти полная тьма
+        Shaders.light.ambient.set(Layers.darkView() ? Layers.ambient : state.rules.ambientLight);
         buffer.blit(Shaders.light);
 
         lights.clear();

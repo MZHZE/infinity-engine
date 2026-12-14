@@ -215,6 +215,9 @@ public class World{
      * A WorldLoadEvent will be fire.
      */
     public void endMapLoad(){
+        //INF: найти или достроить подземный ярус до того, как остальные системы увидят карту
+        Layers.onMapLoad();
+
         Events.fire(new WorldLoadEndEvent());
 
         for(Tile tile : tiles){
@@ -354,6 +357,8 @@ public class World{
         }
 
         try{
+            //INF: правила окна «Своя игра» попадут в state.rules только после загрузки
+            Layers.requested = checkRules.subsoil;
             SaveIO.load(map.file, new FilterContext(map));
         }catch(Throwable e){
             Log.err(e);
@@ -484,12 +489,16 @@ public class World{
     public float getDarkness(int x, int y){
         float dark = 0;
 
+        //INF: полоса между ярусами — сплошная тьма, края считаются от краёв своего яруса
+        if(Layers.inGap(x)) return 4f;
+        int lx = Layers.enabled() ? Layers.localX(x) : x, width = Layers.surfaceWidth();
+
         if(Vars.state.rules.borderDarkness){
             int edgeBlend = 2;
             int edgeDst;
 
             if(!state.rules.limitMapArea){
-                edgeDst = Math.min(x, Math.min(y, Math.min(-(x - (tiles.width - 1)), -(y - (tiles.height - 1)))));
+                edgeDst = Math.min(lx, Math.min(y, Math.min(-(lx - (width - 1)), -(y - (tiles.height - 1)))));
             }else{
                 edgeDst =
                     Math.min(x - state.rules.limitX,
@@ -506,7 +515,7 @@ public class World{
             int circleBlend = 5;
             //quantized angle
             float offset = state.getSector().rect.rotation + 90;
-            float angle = Angles.angle(x, y, tiles.width/2, tiles.height/2) + offset;
+            float angle = Angles.angle(lx, y, width/2, tiles.height/2) + offset;
             //polygon sides, depends on sector
             int sides = state.getSector().tile.corners.length;
             float step = 360f / sides;
@@ -515,10 +524,10 @@ public class World{
             float next = prev + step;
             //raw line length to be translated
             float length = state.getSector().getSize()/2f;
-            float rawDst = Intersector.distanceLinePoint(Tmp.v1.trns(prev, length), Tmp.v2.trns(next, length), Tmp.v3.set(x - tiles.width/2, y - tiles.height/2).rotate(offset)) / Mathf.sqrt3 - 1;
+            float rawDst = Intersector.distanceLinePoint(Tmp.v1.trns(prev, length), Tmp.v2.trns(next, length), Tmp.v3.set(lx - width/2, y - tiles.height/2).rotate(offset)) / Mathf.sqrt3 - 1;
 
             //noise
-            rawDst += Noise.noise(x, y, 11f, 7f) + Noise.noise(x, y, 22f, 15f);
+            rawDst += Noise.noise(lx, y, 11f, 7f) + Noise.noise(lx, y, 22f, 15f);
 
             int circleDst = (int)(rawDst - (length - circleBlend));
             if(circleDst > 0){

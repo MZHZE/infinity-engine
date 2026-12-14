@@ -185,6 +185,9 @@ public class Blocks{
 
     ;
 
+    //INF: порода мёртвой полосы между ярусами (см. mindustry.world.Layers)
+    public static Block subsoilGap;
+
     public static void load(){
         //region environment
 
@@ -7032,5 +7035,8 @@ public class Blocks{
         }};
 
         //endregion
+
+        //INF: создаётся последним, чтобы не сдвигать id ванильных блоков
+        subsoilGap = new LayerGap("subsoil-gap");
     }
 }

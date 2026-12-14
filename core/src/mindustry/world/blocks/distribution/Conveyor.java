@@ -174,6 +174,7 @@ public class Conveyor extends Block implements Autotiler{
                 //keep draw position deterministic.
                 Draw.z(layer + (ix / wwidth + iy / wheight) * scaling);
                 Draw.rect(item.fullIcon, ix, iy, itemSize, itemSize);
+                Item.drawGlow(item, ix, iy, itemSize); //INF
             }
         }
 

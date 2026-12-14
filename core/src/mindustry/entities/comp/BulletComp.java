@@ -196,6 +196,12 @@ abstract class BulletComp implements Timedc, Damagec, Hitboxc, Teamc, Posc, Draw
             time -= Time.delta;
             keepAlive = false;
         }
+
+        //INF: через мёртвую полосу между ярусами пули не летят
+        if(Layers.inGapWorld(x)){
+            hit = true;
+            remove();
+        }
     }
 
     public void moveRelative(float x, float y){

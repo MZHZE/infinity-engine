@@ -199,6 +199,8 @@ public class Rules{
     public ObjectSet<String> objectiveFlags = new ObjectSet<>();
     /** If true, fog of war is enabled. Enemy units and buildings are hidden unless in radar view. */
     public boolean fog = false;
+    /** INF: при загрузке новой карты достроить под ней подземный ярус (см. mindustry.world.Layers). */
+    public boolean subsoil = false;
     /** If fog = true, this is whether static (black) fog is enabled. */
     public boolean staticFog = true;
     /** Color for static, undiscovered fog of war areas. */

@@ -188,6 +188,7 @@ public class StackConveyor extends Block implements Autotiler{
             //item
             float size = itemSize * Mathf.lerp(Math.min((float)items.total() / itemCapacity, 1), 1f, 0.4f);
             Draw.rect(lastItem.fullIcon, Tmp.v1.x, Tmp.v1.y, size, size, 0);
+            Item.drawGlow(lastItem, Tmp.v1.x, Tmp.v1.y, size); //INF
         }
 
         @Override

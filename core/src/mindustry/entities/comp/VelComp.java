@@ -6,6 +6,7 @@ import arc.util.*;
 import mindustry.annotations.Annotations.*;
 import mindustry.entities.EntityCollisions.*;
 import mindustry.gen.*;
+import mindustry.world.*;
 
 import static mindustry.Vars.*;
 
@@ -64,6 +65,11 @@ abstract class VelComp implements Posc{
 
     void move(float cx, float cy){
         SolidPred check = solidity();
+
+        //INF: под землёй порода держит всех — и летающих, и шагающих через стены
+        if(Layers.enabled() && Layers.layerOfWorld(x) == 1){
+            check = Layers.rockCheck(check);
+        }
 
         if(check != null){
             collisions.move(self(), cx, cy, check);

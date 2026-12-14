@@ -16,6 +16,7 @@ import mindustry.core.*;
 import mindustry.gen.*;
 import mindustry.input.*;
 import mindustry.ui.*;
+import mindustry.world.*;
 
 import static arc.Core.*;
 import static mindustry.Vars.*;
@@ -49,10 +50,18 @@ public class MinimapFragment{
                 Draw.color();
                 float ratio = (float)renderer.minimap.getTexture().height / renderer.minimap.getTexture().width;
                 TextureRegion reg = Draw.wrap(renderer.minimap.getTexture());
+
+                //INF: на полной карте виден только ярус камеры
+                Rect bounds = getRectBounds();
+                Rect clip = Layers.mapClip(bounds, Tmp.r2);
+                boolean clipped = clip != null && ScissorStack.push(clip);
+
                 Draw.rect(reg, w/2f + panx*zoom, h/2f + pany*zoom, size, size * ratio);
 
-                Rect bounds = getRectBounds();
+                bounds = getRectBounds();
                 renderer.minimap.drawEntities(bounds.x, bounds.y, bounds.width, bounds.height, true);
+
+                if(clipped) ScissorStack.pop();
             }
 
             Draw.reset();

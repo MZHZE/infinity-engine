@@ -83,6 +83,7 @@ public class DuctJunction extends Block{
                         y + Geometry.d4y(i) * tilesize / 2f * progress,
                         itemSize, itemSize
                     );
+                    Item.drawGlow(current, x + Geometry.d4x(i) * tilesize / 2f * progress, y + Geometry.d4y(i) * tilesize / 2f * progress, itemSize); //INF
                 }
             }
 

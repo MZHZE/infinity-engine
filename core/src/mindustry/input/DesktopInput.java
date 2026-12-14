@@ -242,6 +242,11 @@ public class DesktopInput extends InputHandler{
         if(!scene.hasField() && !scene.hasDialog()){
             if(input.keyTap(Binding.debugHitboxes)) Core.settings.toggle("drawhitboxes");
 
+            //INF: клавиша вида — на другой ярус
+            if(input.keyTap(Binding.layerSwitch) && Layers.enabled()){
+                Layers.switchPlayer();
+            }
+
             if(input.keyTap(Binding.teleportCursor) && (state.rules.editor || state.rules.infiniteResources) && !net.client()){
                 if(player.dead()){
                     camera.position.set(input.mouseWorld());

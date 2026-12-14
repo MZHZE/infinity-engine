@@ -102,7 +102,7 @@ public class MinimapRenderer{
     }
 
     public void setZoom(float amount){
-        zoom = Mathf.clamp(amount, 1f, Math.min(world.width(), world.height()) / baseSize / 2f);
+        zoom = Mathf.clamp(amount, 1f, Math.min(Layers.surfaceWidth(), world.height()) / baseSize / 2f);
     }
 
     public float getZoom(){
@@ -133,7 +133,8 @@ public class MinimapRenderer{
         float sz = baseSize * zoom;
         float dx = (Core.camera.position.x / tilesize);
         float dy = (Core.camera.position.y / tilesize);
-        dx = Mathf.clamp(dx, sz, world.width() - sz);
+        //INF: миникарта показывает только ярус камеры
+        dx = Mathf.clamp(dx, Layers.viewLeft() + sz, Layers.viewRight() - sz);
         dy = Mathf.clamp(dy, sz, world.height() - sz);
 
         rect.set((dx - sz) * tilesize, (dy - sz) * tilesize, sz * 2 * tilesize, sz * 2 * tilesize);
@@ -319,10 +320,11 @@ public class MinimapRenderer{
     public @Nullable TextureRegion getRegion(){
         if(texture == null) return null;
 
-        float sz = Mathf.clamp(baseSize * zoom, baseSize, Math.min(world.width(), world.height()));
+        float sz = Mathf.clamp(baseSize * zoom, baseSize, Math.min(Layers.surfaceWidth(), world.height()));
         float dx = (Core.camera.position.x / tilesize);
         float dy = (Core.camera.position.y / tilesize);
-        dx = Mathf.clamp(dx, sz, world.width() - sz);
+        //INF: миникарта показывает только ярус камеры
+        dx = Mathf.clamp(dx, Layers.viewLeft() + sz, Layers.viewRight() - sz);
         dy = Mathf.clamp(dy, sz, world.height() - sz);
         float invTexWidth = 1f / texture.width;
         float invTexHeight = 1f / texture.height;
@@ -368,7 +370,8 @@ public class MinimapRenderer{
         float sz = baseSize * zoom;
         float dx = (Core.camera.position.x / tilesize);
         float dy = (Core.camera.position.y / tilesize);
-        dx = Mathf.clamp(dx, sz, world.width() - sz);
+        //INF: миникарта показывает только ярус камеры
+        dx = Mathf.clamp(dx, Layers.viewLeft() + sz, Layers.viewRight() - sz);
         dy = Mathf.clamp(dy, sz, world.height() - sz);
 
         units.clear();

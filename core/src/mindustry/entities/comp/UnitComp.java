@@ -675,6 +675,13 @@ abstract class UnitComp implements Healthc, Physicsc, Hitboxc, Statusc, Teamc, I
         if(type.bounded){
             float bot = 0f, left = 0f, top = world.unitHeight(), right = world.unitWidth();
 
+            //INF: юнит держится в границах своего яруса и не перелетает мёртвую полосу
+            if(Layers.enabled()){
+                int layer = Layers.layerOfWorld(x);
+                left = Layers.left(layer);
+                right = Layers.right(layer);
+            }
+
             //TODO hidden map rules only apply to player teams? should they?
             if(state.rules.limitMapArea && !team.isAI()){
                 bot = state.rules.limitY * tilesize;
