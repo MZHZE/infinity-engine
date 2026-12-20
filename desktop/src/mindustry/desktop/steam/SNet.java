@@ -5,6 +5,7 @@ import arc.func.*;
 import arc.struct.*;
 import arc.util.*;
 import mindustry.core.*;
+import mindustry.coop.*;
 import mindustry.game.EventType.*;
 import mindustry.game.*;
 import mindustry.net.ArcNetProvider.*;
@@ -28,13 +29,16 @@ public class SNet implements SteamNetworkingSocketsCallback, SteamMatchmakingCal
     public final SteamFriends friends = new SteamFriends(this);
 
     final NetProvider provider;
+    private final CoopSteam campaign = new CoopSteam(this);
+    private boolean campaignGuest;
+    private int destination;
 
     final PacketSerializer serializer = new PacketSerializer();
     final ByteBuffer clientWriteBuffer = ByteBuffer.allocateDirect(16384);
 
     final ByteBuffer netReadBuffer = ByteBuffer.allocateDirect(16384);
     final ByteBuffer netReadBufferCopy = ByteBuffer.allocate(netReadBuffer.capacity());
-    Thread readThread;
+    volatile Thread readThread;
     volatile boolean running;
 
     final CopyOnWriteArrayList<SteamConnection> connections = new CopyOnWriteArrayList<>();
@@ -49,6 +53,7 @@ public class SNet implements SteamNetworkingSocketsCallback, SteamMatchmakingCal
 
     public SNet(NetProvider provider){
         this.provider = provider;
+        CoopHost.lobby = campaign;
 
         Events.on(WaveEvent.class, e -> updateWave());
         Events.run(Trigger.newGame, this::updateWave);
@@ -83,7 +88,7 @@ public class SNet implements SteamNetworkingSocketsCallback, SteamMatchmakingCal
     }
 
     void readLoop(){
-        while(running){
+        while(running && Thread.currentThread() == readThread){
             boolean readAny = false;
 
             try{
@@ -97,7 +102,9 @@ public class SNet implements SteamNetworkingSocketsCallback, SteamMatchmakingCal
                     if(cc != null) readAny |= pollConnection(cc, null);
                 }
             }catch(Exception e){
+                Thread reader = Thread.currentThread();
                 Core.app.post(() -> {
+                    if(reader != readThread) return;
                     if(net.server()){
                         Log.err(e);
                     }else{
@@ -124,7 +131,7 @@ public class SNet implements SteamNetworkingSocketsCallback, SteamMatchmakingCal
         boolean readAny = false;
         int length;
 
-        while((length = snet.receiveMessageOnConnection(connection, netReadBuffer.clear())) != 0){
+        while((con != null || clientConnection == connection) && (length = snet.receiveMessageOnConnection(connection, netReadBuffer.clear())) != 0){
             readAny = true;
 
             //lz4 chokes on direct buffers
@@ -135,6 +142,7 @@ public class SNet implements SteamNetworkingSocketsCallback, SteamMatchmakingCal
             if(!(output instanceof Packet pack)) continue;
 
             Core.app.post(() -> {
+                if(con == null && clientConnection != connection) return;
                 if(net.server()){
                     try{
                         net.handleServerReceived(con, pack);
@@ -161,6 +169,7 @@ public class SNet implements SteamNetworkingSocketsCallback, SteamMatchmakingCal
     @Override
     public void connectClient(String ip, int port, Runnable success) throws IOException{
 
+        if(campaign.hosting() && ip.startsWith("steam")) throw new IOException("Сначала остановите совместную кампанию");
         if(ip.startsWith("steam:")){
             String lobbyname = ip.substring("steam:".length());
             try{
@@ -213,6 +222,9 @@ public class SNet implements SteamNetworkingSocketsCallback, SteamMatchmakingCal
             try{
                 clientWriteBuffer.limit(clientWriteBuffer.capacity());
                 clientWriteBuffer.position(0);
+                if(campaignGuest && object instanceof ConnectPacket){
+                    clientWriteBuffer.putInt(CoopRelay.magic).putInt(destination);
+                }
                 serializer.write(clientWriteBuffer, object);
                 int length = clientWriteBuffer.position();
                 clientWriteBuffer.flip();
@@ -240,6 +252,7 @@ public class SNet implements SteamNetworkingSocketsCallback, SteamMatchmakingCal
             clientConnection = null;
             currentServer = null;
             currentLobby = null;
+            campaignGuest = false;
             net.handleClientReceived(new Disconnect());
         }else{
             provider.disconnectClient();
@@ -264,6 +277,7 @@ public class SNet implements SteamNetworkingSocketsCallback, SteamMatchmakingCal
 
     @Override
     public void hostServer(int port) throws IOException{
+        if(campaign.hosting()) throw new IOException("Сначала остановите совместную кампанию");
         provider.hostServer(port);
         listenSocket = snet.createListenSocketP2P(0);
         smat.createLobby(Core.settings.getBool("steampublichost2") ? LobbyType.Public : LobbyType.FriendsOnly, Core.settings.getInt("playerlimit"));
@@ -296,7 +310,7 @@ public class SNet implements SteamNetworkingSocketsCallback, SteamMatchmakingCal
         provider.closeServer();
         stopNetThread();
 
-        if(currentLobby != null){
+        if(currentLobby != null && !isSteamClient()){
             smat.leaveLobby(currentLobby);
             for(SteamConnection con : steamConnections.values()){
                 con.close();
@@ -341,8 +355,15 @@ public class SNet implements SteamNetworkingSocketsCallback, SteamMatchmakingCal
     @Override
     public void onLobbyEnter(SteamID steamIDLobby, int chatPermissions, boolean blocked, ChatRoomEnterResponse response){
         Log.info("onLobbyEnter @ @", steamIDLobby.getAccountID(), response);
+        if(campaign.hosting()){
+            // Steam also sends LobbyEnter to the creator of a lobby.
+            if(response == ChatRoomEnterResponse.Success && !SVars.user.user.getSteamID().equals(smat.getLobbyOwner(steamIDLobby)))
+                smat.leaveLobby(steamIDLobby);
+            return;
+        }
 
         if(response != ChatRoomEnterResponse.Success){
+            if(netClient.isConnecting()) netClient.disconnectQuietly();
             ui.loadfrag.hide();
             ui.showErrorMessage(Core.bundle.format("cantconnect", response.toString()));
             return;
@@ -350,6 +371,17 @@ public class SNet implements SteamNetworkingSocketsCallback, SteamMatchmakingCal
 
         int version = Strings.parseInt(smat.getLobbyData(steamIDLobby, "version"), -1);
         boolean hidden = smat.getLobbyData(steamIDLobby, "hidden").equals("true");
+
+        String protocol = smat.getLobbyData(steamIDLobby, "infinity-coop");
+        boolean coop = protocol != null && !protocol.isEmpty();
+        if(coop && (!CoopSession.steamProtocol.equals(protocol) || version != Version.build ||
+            !Version.type.equals(smat.getLobbyData(steamIDLobby, "versionType")))){
+            smat.leaveLobby(steamIDLobby);
+            ui.loadfrag.hide();
+            netClient.disconnectQuietly();
+            ui.showInfo("Для совместной кампании нужна такая же версия Infinity Engine.");
+            return;
+        }
 
         //check version
         if(version != Version.build && !hidden){
@@ -378,13 +410,47 @@ public class SNet implements SteamNetworkingSocketsCallback, SteamMatchmakingCal
 
             Log.info("Connecting to owner @: @", currentServer.getAccountID(), friends.getFriendPersonaName(currentServer));
 
-           clientConnection = snet.connectP2P(currentServer, 0);
+            campaignGuest = coop;
+            if(coop) enterCampaign(-1);
+            else clientConnection = snet.connectP2P(currentServer, 0);
         });
+    }
+
+    // Retain lobby membership while replacing only this player's sector connection.
+    void travelCampaign(int index){
+        if(!campaignGuest || currentLobby == null) return;
+        SteamID lobby = currentLobby;
+        currentLobby = null;
+        netClient.disconnectQuietly();
+        logic.reset();
+        currentLobby = lobby;
+        currentServer = smat.getLobbyOwner(lobby);
+        campaignGuest = true;
+        enterCampaign(index);
+    }
+
+    private void enterCampaign(int index){
+        destination = index;
+        CoopClient.steamConnected(currentLobby.handle(), index);
+        ui.loadfrag.show("@connecting");
+        ui.loadfrag.setButton(() -> {
+            ui.loadfrag.hide();
+            netClient.disconnectQuietly();
+        });
+        netClient.beginConnecting();
+        net.setClientConnected();
+        clientConnection = snet.connectP2P(currentServer, 0);
+        if(clientConnection == null || !clientConnection.isValid()){
+            netClient.disconnectQuietly();
+            ui.loadfrag.hide();
+            ui.showInfo("Не удалось подключиться к кампании Steam");
+        }
     }
 
     @Override
     public void onLobbyChatUpdate(SteamID lobby, SteamID who, SteamID changer, ChatMemberStateChange change){
         Log.info("lobby @: @ caused @'s change: @", lobby.getAccountID(), changer.getAccountID(), who.getAccountID(), change);
+        if(campaign.changed(lobby, who, change)) return;
         if(net.server() && change == ChatMemberStateChange.Entered && SteamAdmin.isAdmin("steam:" + who.getAccountID())) SteamAdmin.fetch(true); //fetch on admin join
         if(change == ChatMemberStateChange.Disconnected || change == ChatMemberStateChange.Left){
             if(net.client()){
@@ -447,6 +513,10 @@ public class SNet implements SteamNetworkingSocketsCallback, SteamMatchmakingCal
 
     @Override
     public void onLobbyCreated(SteamResult result, SteamID steamID){
+        if(campaign.hosting()){
+            campaign.created(result, steamID);
+            return;
+        }
         if(!net.server()){
             Log.info("Lobby created on server: @, ignoring.", steamID);
             return;
@@ -478,6 +548,10 @@ public class SNet implements SteamNetworkingSocketsCallback, SteamMatchmakingCal
         Log.info("Connection @ (steam @) changed: @ -> @", connection, remote.getAccountID(), prevState, state);
 
         try{
+            if(campaign.hosting()){
+                campaign.connection(connection, remote, state, prevState);
+                return;
+            }
             if(net.server()){
                 if(state == ConnectionState.Connecting){
                     //256kb -> 1mb/sec for large worlds
@@ -516,7 +590,7 @@ public class SNet implements SteamNetworkingSocketsCallback, SteamMatchmakingCal
                     Log.info("@ has disconnected: @", remote.getAccountID(), state);
                     disconnectSteamUser(remote);
                 }
-            }else if(currentServer != null && remote.getAccountID() == currentServer.getAccountID()){
+            }else if(currentServer != null && connection.equals(clientConnection) && remote.getAccountID() == currentServer.getAccountID()){
                 if(state == ConnectionState.Connected && prevState != ConnectionState.Connected){
                     startNetThread();
 
@@ -534,7 +608,13 @@ public class SNet implements SteamNetworkingSocketsCallback, SteamMatchmakingCal
                     Log.info("Disconnected! @: @", remote.getAccountID(), state);
 
                     Core.app.post(() -> {
+                        if(!connection.equals(clientConnection)) return;
                         ui.loadfrag.hide();
+                        if(campaignGuest){
+                            netClient.disconnectQuietly();
+                            ui.showInfo("Соединение с сектором потеряно. Войдите снова через приглашение Steam.");
+                            return;
+                        }
                         ui.showErrorMessage(Core.bundle.format("disconnect.reason", state.name()));
                         net.handleClientReceived(new Disconnect());
                         currentServer = null;
@@ -550,6 +630,10 @@ public class SNet implements SteamNetworkingSocketsCallback, SteamMatchmakingCal
     @Override
     public void onGameLobbyJoinRequested(SteamID lobby, SteamID steamIDFriend){
         Log.info("onGameLobbyJoinRequested @ @", lobby, steamIDFriend);
+        if(campaign.hosting()){
+            ui.showInfo("Сначала остановите совместную кампанию");
+            return;
+        }
         smat.joinLobby(lobby);
 
         //prevents awkward pause when joining

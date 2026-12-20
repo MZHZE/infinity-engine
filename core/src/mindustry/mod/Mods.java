@@ -535,6 +535,9 @@ public class Mods implements Loadable{
             }
 
             if(meta == null || meta.name == null) continue;
+            // Keep the installed Infinity build when Steam also reports its Workshop copy.
+            if("infinity-mod".equals(meta.internalName) && mapping.containsKey(meta.internalName) &&
+                platform.getWorkshopContent(LoadedMod.class).contains(file)) continue;
             metas.add(meta);
             mapping.put(meta.internalName, file);
         }

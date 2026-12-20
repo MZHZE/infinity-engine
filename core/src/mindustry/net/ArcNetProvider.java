@@ -43,6 +43,8 @@ public class ArcNetProvider implements NetProvider{
     private volatile int playerLimitCache, packetSpamLimit;
     private Ratekeeper clientUdpErrorRate = new Ratekeeper();
 
+    private record Relayed(int account, ConnectPacket packet){}
+
     public ArcNetProvider(){
         ArcNet.errorHandler = e -> {
             if(Log.level == LogLevel.debug){
@@ -110,7 +112,19 @@ public class ArcNetProvider implements NetProvider{
         });
 
         //include extra 16kb headroom for when the write buffer is full
-        server = new Server(clientReadBufferSize + 16_000, 16384, new PacketSerializer());
+        server = new Server(clientReadBufferSize + 16_000, 16384, new PacketSerializer(){
+            @Override public Object read(ByteBuffer input){
+                if(mindustry.coop.CoopWorker.viaSteam && input.remaining() >= 10 &&
+                    input.get(input.position()) == -2 && input.get(input.position()+1) == 5){
+                    input.get();
+                    input.get();
+                    int account = input.getInt();
+                    if(!(super.read(input) instanceof ConnectPacket packet)) throw new IllegalArgumentException("Expected Steam join");
+                    return new Relayed(account, packet);
+                }
+                return super.read(input);
+            }
+        });
         server.setMulticast(multicastGroup, multicastPort);
         server.setDiscoveryHandler((address, handler) -> {
             ByteBuffer buffer = NetworkIO.writeServerData();
@@ -134,6 +148,11 @@ public class ArcNetProvider implements NetProvider{
                     return;
                 }
 
+                // In Steam campaigns the first loopback frame distinguishes host from guest.
+                if(!mindustry.coop.CoopWorker.viaSteam) register(connection, ip);
+            }
+
+            private void register(Connection connection, String ip){
                 ArcConnection kn = new ArcConnection(ip, connection);
 
                 Connect c = new Connect();
@@ -161,6 +180,16 @@ public class ArcNetProvider implements NetProvider{
 
             @Override
             public void received(Connection connection, Object object){
+                if(mindustry.coop.CoopWorker.viaSteam && connection.getArbitraryData() == null){
+                    if(object instanceof Relayed relay){
+                        register(connection, "steam:" + relay.account());
+                        object = relay.packet();
+                    }else if(object instanceof ConnectPacket){
+                        register(connection, "127.0.0.1");
+                    }else{
+                        return;
+                    }
+                }
                 if(!(connection.getArbitraryData() instanceof ArcConnection k)) return;
 
                 if(packetSpamLimit > 0 && !k.packetRate.allow(3000, packetSpamLimit)){
@@ -379,7 +408,12 @@ public class ArcNetProvider implements NetProvider{
     @Override
     public void hostServer(int port) throws IOException{
         connections.clear();
-        server.bind(port, port);
+        if(mindustry.coop.CoopWorker.local){
+            var address = new java.net.InetSocketAddress("127.0.0.1", port);
+            server.bind(address, address);
+        }else{
+            server.bind(port, port);
+        }
 
         serverThread = new Thread(() -> {
             try{

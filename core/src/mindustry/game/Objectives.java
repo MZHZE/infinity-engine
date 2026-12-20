@@ -73,6 +73,11 @@ public class Objectives{
 
         @Override
         public boolean complete(){
+            if(mindustry.coop.CoopWorker.active) return preset.sector.isCaptured() && preset.sector.hasBase();
+            if(mindustry.coop.CoopClient.active()){
+                var status = mindustry.coop.CoopClient.status(preset.sector);
+                return status != null && status.captured;
+            }
             return preset.sector.save != null && preset.sector.isCaptured() && preset.sector.hasBase();
         }
 
@@ -98,6 +103,10 @@ public class Objectives{
 
         @Override
         public boolean complete(){
+            if(mindustry.coop.CoopClient.active()){
+                var status = mindustry.coop.CoopClient.status(preset.sector);
+                return status != null && !status.lost;
+            }
             return preset.sector.hasBase();
         }
 

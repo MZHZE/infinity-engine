@@ -459,9 +459,13 @@ public class ResearchDialog extends BaseDialog{
                 button.resizeImage(32f);
                 button.getImage().setScaling(Scaling.fit);
                 button.visible(() -> node.visible);
-                if(!net.client()){
+                if(!net.client() || mindustry.coop.CoopClient.owner()){
                     button.clicked(() -> {
                         if(moved) return;
+                        if(mindustry.coop.CoopClient.owner()){
+                            mindustry.coop.CoopClient.research(node.node);
+                            return;
+                        }
 
                         if(mobile){
                             hoverNode = button;
@@ -503,7 +507,7 @@ public class ResearchDialog extends BaseDialog{
                 button.userObject = node.node;
                 button.setSize(nodeSize);
                 button.update(() -> {
-                    button.setDisabled(net.client() && !mobile);
+                    button.setDisabled(net.client() && !mobile && !mindustry.coop.CoopClient.owner());
                     float offset = (Core.graphics.getHeight() % 2) / 2f;
                     button.setPosition(node.x + panX + width / 2f, node.y + panY + height / 2f + offset, Align.center);
                     button.getStyle().up = !locked(node.node) ? Tex.buttonOver : !selectable(node.node) || (!canSpend(node.node) && !net.client()) ? Tex.buttonRed : Tex.button;
@@ -675,7 +679,14 @@ public class ResearchDialog extends BaseDialog{
                     if(locked(node) || (debugShowRequirements && !net.client())){
 
                         if(net.client()){
-                            desc.add("@locked").color(Pal.remove);
+                            if(mindustry.coop.CoopClient.owner()){
+                                desc.add("Нажмите, чтобы вложить из местного ядра").color(Pal.accent).row();
+                                for(var req : node.requirements){
+                                    desc.add(req.item.emoji() + " " + req.item.localizedName + " × " + req.amount).left().row();
+                                }
+                            }else{
+                                desc.add("@locked").color(Pal.remove);
+                            }
                         }else{
                             desc.table(t -> {
                                 t.left();

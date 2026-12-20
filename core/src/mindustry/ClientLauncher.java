@@ -180,6 +180,7 @@ public abstract class ClientLauncher extends ApplicationCore implements Platform
         add(ui = new UI());
         add(netServer = new NetServer());
         add(netClient = new NetClient());
+        if(!mobile) mindustry.coop.CoopClient.install();
 
         assets.load(schematics);
 

@@ -59,8 +59,10 @@ public class MinimapRenderer{
             //update floor below a *recently removed* block.
             if(e.tile.block().solid && e.tile.y > 0){
                 Tile tile = world.tile(e.tile.x, e.tile.y - 1);
-                if(tile.block() == Blocks.air){
-                    Time.run(0f, () -> update(tile));
+                if(tile != null && tile.block() == Blocks.air){
+                    Time.run(0f, () -> {
+                        if(world.tile(tile.x, tile.y) == tile) update(tile);
+                    });
                 }
             }
         });
@@ -352,7 +354,7 @@ public class MinimapRenderer{
 
                 if(tile.block().solid && other.y > 0){
                     Tile low = world.tile(other.x, other.y - 1);
-                    if(!low.solid()){
+                    if(low != null && !low.solid()){
                         updatePixel(low);
                     }
                 }

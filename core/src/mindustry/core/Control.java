@@ -731,6 +731,11 @@ public class Control implements ApplicationListener, Loadable{
                 state.set(State.playing);
             }
 
+            if(mindustry.coop.CoopClient.active() && Core.input.keyTap(Binding.pause) &&
+                !scene.hasDialog() && !scene.hasKeyboard() && !ui.chatfrag.shown() && !renderer.isCutscene()){
+                mindustry.coop.CoopClient.pauseKey();
+            }
+
             if(!net.client() && Core.input.keyTap(Binding.pause) && !(state.isCampaign() && state.afterGameOver) && !renderer.isCutscene() && !scene.hasDialog() && !scene.hasKeyboard() && !ui.restart.isShown() && (state.is(State.paused) || state.is(State.playing))){
                 if(state.rules.pauseDisabled){
                     ui.hudfrag.showPauseDisabled();

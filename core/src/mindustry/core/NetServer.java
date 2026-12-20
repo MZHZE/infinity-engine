@@ -788,6 +788,13 @@ public class NetServer implements ApplicationListener{
         con.viewWidth = viewWidth;
         con.viewHeight = viewHeight;
 
+        // Keep visibility and the connection alive but do not move units via client snapshots during a campaign pause.
+        if(mindustry.coop.CoopWorker.active && state.isPaused()){
+            con.lastReceivedClientTime = Time.millis();
+            con.lastReceivedClientSnapshot = snapshotID;
+            return;
+        }
+
         //disable shooting when a mech flies
         if(!player.dead() && player.unit().isFlying() && player.unit() instanceof Mechc){
             shooting = false;

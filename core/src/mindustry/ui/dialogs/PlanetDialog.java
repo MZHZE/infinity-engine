@@ -1,5 +1,7 @@
 package mindustry.ui.dialogs;
 
+import mindustry.coop.CoopClient;
+
 import arc.*;
 import arc.assets.loaders.TextureLoader.*;
 import arc.func.*;
@@ -180,6 +182,7 @@ public class PlanetDialog extends BaseDialog implements PlanetInterfaceRenderer{
 
         //show selection of Erekir/Serpulo campaign if the user has no bases, and hasn't selected yet (essentially a "have they played campaign before" check)
         shown(() -> {
+            if(isCoopMap()) return;
             if(!settings.getBool("campaignselect") && !content.planets().contains(p -> p.sectors.contains(Sector::hasBase))){
                 var diag = new BaseDialog("@campaign.select");
 
@@ -236,6 +239,12 @@ public class PlanetDialog extends BaseDialog implements PlanetInterfaceRenderer{
     /** show with no limitations, just as a map. */
     @Override
     public Dialog show(){
+        if(CoopClient.active()){
+            newPresets.clear();
+            showSelect(Vars.state.getSector(), travelTo);
+            selectSector(Vars.state.getSector());
+            return this;
+        }
         if(net.client()){
             ui.showInfo("@map.multiplayer");
             return this;
@@ -313,7 +322,7 @@ public class PlanetDialog extends BaseDialog implements PlanetInterfaceRenderer{
     }
 
     void addTech(){
-        buttons.button("@techtree", Icon.tree, () -> ui.research.show()).size(200f, 54f).visible(() -> mode == look).pad(2).bottom();
+        buttons.button("@techtree", Icon.tree, () -> ui.research.show()).size(200f, 54f).visible(() -> mode == look || isCoopMap()).pad(2).bottom();
     }
 
     public void showOverview(){
@@ -373,6 +382,12 @@ public class PlanetDialog extends BaseDialog implements PlanetInterfaceRenderer{
         super.show();
     }
 
+    private final Cons<Sector> travelTo = CoopClient::travel;
+
+    private boolean isCoopMap(){
+        return mode == select && listener == travelTo && CoopClient.active();
+    }
+
     public void showSelect(Sector sector, Cons<Sector> listener){
         selected = null;
         hovered = null;
@@ -412,6 +427,7 @@ public class PlanetDialog extends BaseDialog implements PlanetInterfaceRenderer{
     }
 
     boolean canSelect(Sector sector){
+        if(isCoopMap()) return CoopClient.status(sector) != null;
         if(mode == select) return sector.hasBase() && launchSector != null && sector.planet == launchSector.planet;
 
         //sectors with addStartingItems = true can't be landed on, as they override the core and items of the interplanetary accelerator
@@ -454,7 +470,13 @@ public class PlanetDialog extends BaseDialog implements PlanetInterfaceRenderer{
             for(Sector sec : planet.sectors){
                 if(sec == selected) continue;
 
-                if(canSelect(sec) || sec.unlocked() || debugSelect){
+                if(isCoopMap()){
+                    var info = CoopClient.status(sec);
+                    if(info != null){
+                        Color color = !info.online || info.lost ? Pal.remove : sec == Vars.state.getSector() ? Pal.accent : Team.sharded.color;
+                        planets.drawSelection(sec, Tmp.c1.set(color).a(state.uiAlpha), 0.04f, 0.001f);
+                    }
+                }else if(canSelect(sec) || sec.unlocked() || debugSelect){
 
                     Color color =
                     sec.hasBase() ? Tmp.c2.set(Team.sharded.color).lerp(Team.crux.color, sec.hasEnemyBase() ? 0.5f : 0f) :
@@ -501,6 +523,11 @@ public class PlanetDialog extends BaseDialog implements PlanetInterfaceRenderer{
 
     @Override
     public void renderOverProjections(Planet planet){
+        if(isCoopMap()){
+            Sector here = Vars.state.getSector();
+            if(selected != null && selected != here) planets.drawArcLine(planet, here.tile.v, selected.tile.v);
+            return;
+        }
         Sector hoverOrSelect = hovered != null ? hovered : selected;
         Sector launchFrom = hoverOrSelect != null && !hoverOrSelect.hasBase() ? findLauncher(hoverOrSelect) : null;
 
@@ -547,6 +574,22 @@ public class PlanetDialog extends BaseDialog implements PlanetInterfaceRenderer{
 
     @Override
     public void renderProjections(Planet planet){
+        if(isCoopMap()){
+            for(Sector sec : planet.sectors){
+                var info = CoopClient.status(sec);
+                if(info == null) continue;
+                planets.drawPlane(sec, () -> {
+                    var font = Fonts.outline;
+                    font.getData().setScale(0.42f);
+                    font.setColor(!info.online || info.lost ? Color.scarlet : sec == Vars.state.getSector() ? Pal.accent : Color.white);
+                    font.draw(info.players.isEmpty() ? "•" : Strings.truncate(info.players, 12), 0f, 0f, Align.center);
+                    font.setColor(Color.white);
+                    font.getData().setScale(1f);
+                });
+            }
+            Draw.reset();
+            return;
+        }
         float iw = 64f/4f;
 
         for(Sector sec : planet.sectors){
@@ -772,6 +815,10 @@ public class PlanetDialog extends BaseDialog implements PlanetInterfaceRenderer{
         Table c = expandTable;
         c.clear();
         c.visible(() -> !(graphics.isPortrait() && mobile) && mode != planetLaunch);
+        if(isCoopMap()){
+            CoopClient.roster(c);
+            return;
+        }
         if(state.planet.sectors.contains(Sector::hasBase)){
             int attacked = state.planet.sectors.count(Sector::isAttacked);
 
@@ -1195,6 +1242,17 @@ public class PlanetDialog extends BaseDialog implements PlanetInterfaceRenderer{
         float x = stable.getX(Align.center), y = stable.getY(Align.center);
         stable.clear();
         stable.background(Styles.black6);
+        if(isCoopMap()){
+            stable.label(() -> CoopClient.label(sector)).pad(8f).row();
+            if(sector != Vars.state.getSector()){
+                stable.button("Перелететь", Icon.right, () -> CoopClient.travel(sector)).size(230f, 50f).disabled(b -> {
+                    var status = CoopClient.status(sector);
+                    return status == null || !status.online || status.lost;
+                });
+            }
+            stable.pack();
+            return;
+        }
 
         stable.table(title -> {
             title.add("[accent]" + sector.name() + (debugSelect && (sector.info.name != null || sector.preset != null) ? " [lightgray](" + sector.id + ")" : "")).padLeft(3);
@@ -1362,10 +1420,15 @@ public class PlanetDialog extends BaseDialog implements PlanetInterfaceRenderer{
     }
 
     boolean canPlaySector(Sector sector){
+        if(isCoopMap()) return canSelect(sector);
         return !isLocked(sector) && !hasNoCandidate(sector);
     }
 
     void playSelected(){
+        if(isCoopMap()){
+            CoopClient.travel(selected);
+            return;
+        }
         if(selected == null) return;
 
         Sector sector = selected;

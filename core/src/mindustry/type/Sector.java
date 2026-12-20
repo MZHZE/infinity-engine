@@ -133,6 +133,7 @@ public class Sector{
 
     /** @return whether the player has a base (active save with a core) here. */
     public boolean hasBase(){
+        if(mindustry.coop.CoopWorker.active) return mindustry.coop.CoopWorker.hasBase(this);
         return save != null && info.hasCore && !(Vars.state.isGame() && Vars.state.rules.sector == this && state.gameOver);
     }
 
@@ -179,6 +180,7 @@ public class Sector{
     }
 
     public boolean isCaptured(){
+        if(mindustry.coop.CoopWorker.active && this != state.getSector()) return mindustry.coop.CoopWorker.captured(this);
         if(isBeingPlayed()) return !state.rules.waves && !state.rules.attackMode;
         return save != null && !info.waves && !info.attack;
     }

@@ -70,7 +70,7 @@ public class Universe{
             //auto-run turns
             if(turnCounter >= turnDuration){
                 turnCounter = 0;
-                runTurn();
+                if(!mindustry.coop.CoopWorker.active) runTurn();
             }
 
             if(secondCounter >= 1){

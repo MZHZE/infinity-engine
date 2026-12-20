@@ -83,6 +83,13 @@ public class PausedDialog extends BaseDialog{
             .colspan(showObjective ? 1 : 2).width(showObjective ? dw : dw * 2 + 10f)
             .disabled(b -> net.client() || state.gameOver).visible(() -> state.rules.sector != null).row();
 
+            if(mindustry.coop.CoopClient.active()){
+                cont.button("Карта секторов", Icon.planet, () -> {
+                    hide();
+                    ui.planet.show();
+                }).colspan(2).width(dw * 2 + 10f).row();
+            }
+
             cont.button("@back", Icon.left, this::hide).name("back");
             cont.button("@settings", Icon.settings, ui.settings::show).name("settings");
 
@@ -94,24 +101,32 @@ public class PausedDialog extends BaseDialog{
 
             cont.row();
 
-            //the button runs out of space when the editor button is added, so use the mobile text
-            cont.button(state.isEditor() ? "@hostserver.mobile" : "@hostserver", Icon.host, () -> {
-                if(net.server() && steam){
-                    platform.inviteFriends();
+            if(mindustry.coop.CoopClient.active()){
+                if(mindustry.coop.CoopClient.owner()){
+                    cont.table(t -> mindustry.coop.CoopClient.controls(t, dw * 2 + 10f)).colspan(2).height(mindustry.coop.CoopHost.steamHosting() ? 104f : 54f).row();
                 }else{
-                    ui.host.show();
+                    cont.label(() -> state.isPaused() ? "[accent]Хост приостановил кампанию" : "[lightgray]Игра продолжается. Паузой управляет хост.").colspan(2).wrap().width(dw * 2 + 10f).row();
                 }
-            }).disabled(b -> !((steam && net.server()) || !net.active())).colspan(state.isEditor() ? 1 : 2).width(state.isEditor() ? dw : dw * 2 + 10f)
-                .update(e -> e.setText(net.server() && steam ? "@invitefriends" : state.isEditor() ? "@hostserver.mobile" : "@hostserver"));
+            }else{
+                //the button runs out of space when the editor button is added, so use the mobile text
+                cont.button(state.isEditor() ? "@hostserver.mobile" : "@hostserver", Icon.host, () -> {
+                    if(net.server() && steam){
+                        platform.inviteFriends();
+                    }else{
+                        ui.host.show();
+                    }
+                }).disabled(b -> !((steam && net.server()) || !net.active())).colspan(state.isEditor() ? 1 : 2).width(state.isEditor() ? dw : dw * 2 + 10f)
+                    .update(e -> e.setText(net.server() && steam ? "@invitefriends" : state.isEditor() ? "@hostserver.mobile" : "@hostserver"));
 
-            if(state.isEditor()){
-                cont.button("@editor.worldprocessors", Icon.logic, () -> {
-                    hide();
-                    processors.show();
-                });
+                if(state.isEditor()){
+                    cont.button("@editor.worldprocessors", Icon.logic, () -> {
+                        hide();
+                        processors.show();
+                    });
+                }
+
+                cont.row();
             }
-
-            cont.row();
 
             cont.button("@quit", Icon.exit, this::showQuitConfirm).colspan(2).width(dw + 10f).update(s -> s.setText(control.saves.getCurrent() != null && control.saves.getCurrent().isAutosave() ? "@save.quit" : "@quit"));
 
